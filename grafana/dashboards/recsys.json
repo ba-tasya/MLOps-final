@@ -1,0 +1,42 @@
+{
+  "uid": "recsys",
+  "title": "Movie recommender",
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "annotations": {
+    "list": [
+      {
+        "name": "New model",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "postgres"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "target": {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "refId": "Anno",
+          "rawSql": "SELECT published_at AS time, 'New model ' || version AS text FROM model_versions WHERE $__timeFilter(published_at)"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {"id": 1, "title": "Events per second", "type": "timeseries", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 0, "y": 0, "w": 8, "h": 8}, "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sum(rate(recsys_events_total[1m]))", "legendFormat": "events/s", "refId": "A"}], "fieldConfig": {"defaults": {}, "overrides": []}},
+    {"id": 2, "title": "Online hit rate@10 (5 min window)", "type": "timeseries", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 8, "y": 0, "w": 10, "h": 8}, "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sum(rate(recsys_hits_total{model=\"knn\"}[5m])) / sum(rate(recsys_events_total[5m]))", "legendFormat": "item-kNN", "refId": "A"}, {"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sum(rate(recsys_hits_total{model=\"popular\"}[5m])) / sum(rate(recsys_events_total[5m]))", "legendFormat": "popular", "refId": "B"}], "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}},
+    {"id": 3, "title": "Uplift item-kNN vs popular", "type": "stat", "datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "gridPos": {"x": 18, "y": 0, "w": 6, "h": 8}, "targets": [{"datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "editorMode": "code", "format": "table", "rawQuery": true, "rawSql": "SELECT avg(hit_knn::int) / nullif(avg(hit_popular::int), 0) AS uplift FROM events WHERE $__timeFilter(received_at)", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "x"}, "overrides": []}, "options": {"reduceOptions": {"calcs": ["lastNotNull"]}}},
+    {"id": 4, "title": "Hit rate@10 by 5 min (mart_quality)", "type": "timeseries", "datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8}, "targets": [{"datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "editorMode": "code", "format": "time_series", "rawQuery": true, "rawSql": "SELECT bucket AS time, avg(hit_rate_knn) AS \"item-kNN\", avg(hit_rate_popular) AS \"popular\" FROM mart_quality WHERE $__timeFilter(bucket) GROUP BY 1 ORDER BY 1", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}},
+    {"id": 5, "title": "Catalog coverage by 5 min (mart_quality)", "type": "timeseries", "datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8}, "targets": [{"datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "editorMode": "code", "format": "time_series", "rawQuery": true, "rawSql": "SELECT bucket AS time, sum(coverage) AS \"coverage\" FROM mart_quality WHERE $__timeFilter(bucket) GROUP BY 1 ORDER BY 1", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}},
+    {"id": 6, "title": "Processing time per event", "type": "timeseries", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 0, "y": 16, "w": 8, "h": 8}, "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "histogram_quantile(0.5, sum by (le) (rate(recsys_processing_seconds_bucket[1m])))", "legendFormat": "p50", "refId": "A"}, {"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "histogram_quantile(0.95, sum by (le) (rate(recsys_processing_seconds_bucket[1m])))", "legendFormat": "p95", "refId": "B"}], "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}},
+    {"id": 7, "title": "API requests and errors per second", "type": "timeseries", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 8, "y": 16, "w": 8, "h": 8}, "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sum by (endpoint) (rate(recsys_api_requests_total[1m]))", "legendFormat": "{{endpoint}}", "refId": "A"}, {"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sum(rate(recsys_errors_total[1m]))", "legendFormat": "errors", "refId": "B"}], "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []}},
+    {"id": 8, "title": "Known users / model reloads", "type": "stat", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 16, "y": 16, "w": 8, "h": 8}, "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "recsys_known_users", "legendFormat": "users", "refId": "A"}, {"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "recsys_model_reloads_total", "legendFormat": "model reloads", "refId": "B"}], "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "green"}}, "overrides": []}, "options": {"reduceOptions": {"calcs": ["lastNotNull"]}}},
+    {"id": 9, "title": "Top-10 recommended movies", "type": "table", "datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "gridPos": {"x": 0, "y": 24, "w": 12, "h": 9}, "targets": [{"datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "editorMode": "code", "format": "table", "rawQuery": true, "rawSql": "SELECT m.title, count(*) AS shows FROM recommendations r, unnest(r.movie_ids) AS x(movie_id) JOIN movies m USING (movie_id) WHERE $__timeFilter(r.created_at) GROUP BY 1 ORDER BY 2 DESC LIMIT 10", "refId": "A"}], "fieldConfig": {"defaults": {}, "overrides": []}},
+    {"id": 10, "title": "Model versions", "type": "table", "datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "gridPos": {"x": 12, "y": 24, "w": 12, "h": 9}, "targets": [{"datasource": {"type": "grafana-postgresql-datasource", "uid": "postgres"}, "editorMode": "code", "format": "table", "rawQuery": true, "rawSql": "SELECT version, n_interactions, n_items, published_at FROM model_versions ORDER BY published_at DESC LIMIT 10", "refId": "A"}], "fieldConfig": {"defaults": {}, "overrides": []}}
+  ]
+}
